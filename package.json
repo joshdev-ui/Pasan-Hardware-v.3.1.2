@@ -1,0 +1,48 @@
+{
+  "name": "pasan-hardware-pos",
+  "productName": "Pasan Hardware POS",
+  "version": "3.1.2",
+  "description": "Point of sale and inventory for Pasan Hardware, Tagbilaran City, Bohol",
+  "author": "Pasan Hardware",
+  "main": "electron/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "preview": "npx --yes http-server app -p 5173 -c-1",
+    "dist": "electron-builder --win nsis --x64",
+    "vendor": "node build/copy-vendor.js"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0",
+    "sql.js": "^1.17.0"
+  },
+  "build": {
+    "appId": "ph.pasanhardware.pos",
+    "productName": "Pasan Hardware POS",
+    "copyright": "Pasan Hardware",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/**",
+      "app/**",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Pasan POS"
+    }
+  }
+}

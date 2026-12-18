@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Export records from the old Pasan Hardware system</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f2f2ef; color: #1b1b19; font: 14px/1.5 "Segoe UI", system-ui, Arial, sans-serif; }
+  main { max-width: 760px; margin: 40px auto; background: #fff; border: 1px solid #e0e0da; border-radius: 4px; }
+  header { padding: 18px 22px; border-bottom: 1px solid #e0e0da; }
+  h1 { font-size: 18px; margin: 0 0 4px; font-weight: 600; }
+  header p { margin: 0; color: #5b5b55; }
+  section { padding: 18px 22px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #e0e0da; }
+  th { font-size: 12.5px; color: #5b5b55; font-weight: 600; background: #f7f7f4; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .actions { display: flex; gap: 8px; padding: 14px 22px; border-top: 1px solid #e0e0da; background: #f7f7f4; }
+  button { height: 36px; padding: 0 16px; border: 1px solid #c8c8c1; border-radius: 4px; background: #fff; font: inherit; cursor: pointer; }
+  button.primary { background: #222220; border-color: #222220; color: #fff; }
+  button:disabled { opacity: .45; cursor: default; }
+  .warn { color: #9a5a00; }
+  .note { color: #5b5b55; font-size: 13px; margin-top: 12px; }
+  ol { margin: 8px 0 0; padding-left: 20px; }
+  textarea { width: 100%; height: 120px; margin-top: 10px; font: 12px Consolas, monospace; display: none; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Export records from the old Pasan Hardware system</h1>
+    <p>Saves the items, stock, customers, utang, sales, purchases, staff and activity log of version 1 into one file for the new program.</p>
+  </header>
+  <section id="out"></section>
+  <div class="actions">
+    <button class="primary" id="dl" disabled>Save pasan-old-data.json</button>
+    <button id="cp" disabled>Copy as text</button>
+  </div>
+  <section>
+    <textarea id="txt" readonly></textarea>
+    <p class="note">Next: in the new program go to Settings, Data and backup, Import from old system, and choose the saved file.</p>
+  </section>
+</main>
+<script>
+  // Version 1 kept its records in this browser's storage under keys that start with "pasan_".
+  var KEYS = ['pasan_inventory', 'pasan_customers', 'pasan_sales', 'pasan_payments', 'pasan_stock_in',
+    'pasan_employees', 'pasan_attendance', 'pasan_payroll', 'pasan_log', 'pasan_accounts'];
+  var data = {};
+  for (var i = 0; i < localStorage.length; i++) {
+    var k = localStorage.key(i);
+    if (k.indexOf('pasan_') !== 0 || k === 'pasan_user' || k === 'pasan_cart') continue;
+    try { data[k] = JSON.parse(localStorage.getItem(k)); } catch (e) { data[k] = localStorage.getItem(k); }
+  }
+  var arr = function (k) { return Array.isArray(data[k]) ? data[k] : []; };
+  var money = function (n) { return '₱' + Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  var items = arr('pasan_inventory'), custs = arr('pasan_customers'), sales = arr('pasan_sales');
+  var owed = {}, owedTotal = 0;
+  sales.forEach(function (s) {
+    if (s.pay !== 'credit') return;
+    var bal = Math.max(0, (Number(s.qty) || 0) * (Number(s.price) || 0) - (Number(s.paidAmt) || 0));
+    if (bal > 0) { owed[String(s.customerId || s.customerName)] = 1; owedTotal += bal; }
+  });
+  var att = data.pasan_attendance && typeof data.pasan_attendance === 'object' ? Object.keys(data.pasan_attendance).length : 0;
+  var rows = [
+    ['Items', items.length],
+    ['Total stock on hand (all items)', items.reduce(function (a, it) { return a + (Number(it.qty) || 0); }, 0).toLocaleString('en-PH')],
+    ['Customers', custs.length],
+    ['Sales lines', sales.length],
+    ['Customers with utang', Object.keys(owed).length],
+    ['Utang still owed', money(owedTotal)],
+    ['Payment records', arr('pasan_payments').length],
+    ['Purchases (stock in)', arr('pasan_stock_in').length],
+    ['Employees', arr('pasan_employees').length],
+    ['Days of attendance', att],
+    ['Recorded payrolls', arr('pasan_payroll').length],
+    ['Activity log entries', arr('pasan_log').length]
+  ];
+  var found = Object.keys(data).some(function (k) { return KEYS.indexOf(k) >= 0 && k !== 'pasan_accounts' && k !== 'pasan_log' && (Array.isArray(data[k]) ? data[k].length : Object.keys(data[k] || {}).length); });
+  var out = document.getElementById('out');
+  if (!found) {
+    out.innerHTML = '<p class="warn"><b>No records were found in this browser.</b></p>' +
+      '<p>The old system saved its records only in the browser it was used in. Open this page the same way you used to open the old system:</p>' +
+      '<ol><li>Put this file in the same folder as home.html and login.html of the old system.</li>' +
+      '<li>Open it in the same browser (Chrome, Edge or Firefox) and on the same computer.</li>' +
+      '<li>If you opened the old system through VS Code Live Server, open this page through Live Server too.</li></ol>';
+  } else {
+    out.innerHTML = '<table><thead><tr><th>Found in this browser</th><th style="text-align:right">Count</th></tr></thead><tbody>' +
+      rows.map(function (r) { return '<tr><td>' + r[0] + '</td><td class="n">' + r[1] + '</td></tr>'; }).join('') + '</tbody></table>';
+    document.getElementById('dl').disabled = false;
+    document.getElementById('cp').disabled = false;
+  }
+  var payload = JSON.stringify({ app: 'pasan-hardware-v1', exported_at: new Date().toISOString(), origin: location.origin, data: data });
+  document.getElementById('dl').onclick = function () {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([payload], { type: 'application/json' }));
+    a.download = 'pasan-old-data.json';
+    document.body.appendChild(a); a.click(); a.remove();
+  };
+  document.getElementById('cp').onclick = function () {
+    var t = document.getElementById('txt');
+    t.style.display = 'block'; t.value = payload; t.select();
+    try { document.execCommand('copy'); } catch (e) { /* select is enough */ }
+  };
+</script>
+</body>
+</html>
